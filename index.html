@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#a40012">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Level Devil AI">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Level Devil AI</title>
+<style>
+:root{color-scheme:dark;--bg:#101014;--panel:#1b1b22;--line:#393943;--red:#e11d35;--muted:#b7b7c2}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#29050a,#101014 45%);color:#fff;font:16px system-ui,-apple-system,sans-serif}
+main{max-width:760px;margin:auto;padding:20px 16px 48px}.top{display:flex;align-items:center;gap:14px}.top img{width:76px;height:76px;border-radius:18px}.tag{font-size:12px;color:#ffb5bd;letter-spacing:.13em}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:15px}
+h1{font-size:25px;margin:2px 0}h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted);font-size:14px;line-height:1.45}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}.stat{background:#292932;padding:12px;border-radius:12px}.stat b{display:block;font-size:24px}
+label{display:block;font-size:14px;margin:11px 0 5px}input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#111116;color:white;font:inherit}
+button,.btn{display:inline-flex;justify-content:center;align-items:center;text-align:center;padding:12px 14px;border:0;border-radius:11px;background:var(--red);color:white;font-weight:700;text-decoration:none;cursor:pointer}
+.secondary{background:#33333d}.full{width:100%;margin-top:12px}.row{display:flex;gap:9px}.row>*{flex:1}
+.item{background:#292932;padding:11px;border-radius:10px;margin-top:8px}.item small{display:block;color:var(--muted);margin-top:5px}
+a{color:#ffabb5}.notice{border-left:3px solid var(--red);padding-left:11px}
+</style>
+</head>
+<body><main>
+<header class="top"><img src="icons/icon-192.png" alt="Level Devil AI Symbol"><div><div class="tag">DEIN LERNENDER SPIELASSISTENT</div><h1>LEVEL DEVIL AI</h1><div class="muted">Version 1.0 · Lokales Lerngedächtnis</div></div></header>
+<section class="card">
+<h2>🎮 Level Devil öffnen</h2>
+<p class="muted">Öffnet das Spiel auf Poki. Diese App kann Safari auf dem iPad nicht heimlich fernsteuern oder Eingaben in einem anderen Tab ausführen.</p>
+<a class="btn full" href="https://poki.com/en/g/level-devil" target="_blank" rel="noopener noreferrer">Level Devil auf Poki öffnen ↗</a>
+</section>
+<section class="grid">
+<div class="stat"><span class="muted">Versuche</span><b id="tries">0</b></div>
+<div class="stat"><span class="muted">Erfolge</span><b id="wins">0</b></div>
+<div class="stat"><span class="muted">Fehler</span><b id="fails">0</b></div>
+</section>
+<section class="card">
+<h2>🧠 Erfahrung hinzufügen</h2>
+<label for="level">Level / Abschnitt</label><input id="level" placeholder="z. B. Level 1">
+<label for="kind">Ereignis</label><select id="kind"><option>Falle entdeckt</option><option>Sprung geschafft</option><option>Fehler gemacht</option><option>Ausgang erreicht</option><option>Level abgeschlossen</option><option>Beobachtung</option></select>
+<label for="note">Was hast du gelernt?</label><textarea id="note" rows="3" placeholder="Beschreibe, was passiert ist ..."></textarea>
+<button class="full" id="save">Erfahrung speichern</button>
+</section>
+<section class="card">
+<h2>📚 Mein Lerngedächtnis</h2><p class="muted" id="storage">Wird auf diesem Gerät im Browser gespeichert.</p><div id="entries"></div>
+<div class="row"><button class="secondary" id="backup">Backup exportieren</button><button class="secondary" id="clear">Daten löschen</button></div>
+</section>
+<section class="card">
+<h2>🛡️ Datenschutz & Grenzen</h2>
+<p class="muted">Diese App sendet deine Notizen nicht an einen KI-Dienst. Lerndaten bleiben im lokalen Browser-Speicher, solange die Browserdaten nicht gelöscht werden. Es werden keine Passwörter abgefragt und keine Programme heruntergeladen.</p>
+<p class="muted notice">Dies ist eine Lern- und Notiz-App, noch kein autonomer Spielbot. Sie erkennt das Spiel nicht automatisch und steuert den Charakter nicht. Dafür wäre eine unterstützte Schnittstelle zur Spielsteuerung nötig, die Poki/Safari nicht allgemein bereitstellt.</p>
+</section>
+<footer class="muted" style="text-align:center;margin-top:20px">Level Devil AI · Deine Daten bleiben lokal</footer>
+</main>
+<script>
+const KEY='level-devil-ai-v1';
+let data={tries:0,wins:0,fails:0,items:[]};
+try{const raw=localStorage.getItem(KEY);if(raw){const parsed=JSON.parse(raw);if(Array.isArray(parsed.items))data=parsed;}}catch(e){}
+const $=id=>document.getElementById(id);
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(data));$('storage').textContent='Gespeichert auf diesem Gerät ✓';}catch(e){$('storage').textContent='Speichern nicht verfügbar – bitte Browser-Einstellungen prüfen.';}}
+function render(){
+ $('tries').textContent=data.tries;$('wins').textContent=data.wins;$('fails').textContent=data.fails;
+ $('entries').replaceChildren();
+ [...data.items].reverse().forEach(x=>{const el=document.createElement('div');el.className='item';const b=document.createElement('b');b.textContent=x.level+' · '+x.kind;const p=document.createElement('div');p.textContent=x.note||'Keine Notiz';const s=document.createElement('small');s.textContent=x.date;el.append(b,p,s);$('entries').append(el);});
+ if(!data.items.length){const p=document.createElement('p');p.className='muted';p.textContent='Noch keine Erfahrungen gespeichert.';$('entries').append(p);}
+}
+$('save').onclick=()=>{const kind=$('kind').value;data.tries++;if(kind==='Level abgeschlossen'||kind==='Ausgang erreicht')data.wins++;if(kind==='Fehler gemacht'||kind==='Falle entdeckt')data.fails++;data.items.push({level:$('level').value.trim()||'Unbekanntes Level',kind,note:$('note').value.trim(),date:new Date().toLocaleString('de-DE')});persist();render();$('note').value='';};
+$('backup').onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='level-devil-ai-backup.json';a.click();URL.revokeObjectURL(url);};
+$('clear').onclick=()=>{if(confirm('Alle gespeicherten Lerndaten löschen?')){data={tries:0,wins:0,fails:0,items:[]};persist();render();}};
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
+render();
+</script></body></html>

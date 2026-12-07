@@ -41,6 +41,7 @@ iframe {
 <div id="status">KI wartet auf Start</div>
 
 <script>
+  document.addEventListener("DOMContentLoaded", () => {
 let running = false;
 
 function startAI() {
@@ -54,6 +55,109 @@ function stopAI() {
   document.getElementById("status").textContent =
     "KI gestoppt";
 }
+
+const gameImage = document.getElementById("gameImage");
+const gameCanvas = document.getElementById("gameCanvas");
+const visionStatus = document.getElementById("visionStatus");
+const ctx = gameCanvas.getContext("2d");
+
+let screenshot = null;
+let marks = [];
+
+gameImage.addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const img = new Image();
+
+  img.onload = () => {
+    screenshot = img;
+    gameCanvas.width = img.naturalWidth;
+    gameCanvas.height = img.naturalHeight;
+    marks = [];
+
+    ctx.drawImage(img, 0, 0);
+    visionStatus.textContent =
+      "Screenshot geladen. Tippe auf den Spieler.";
+  };
+
+  img.src = URL.createObjectURL(file);
+});
+
+gameCanvas.addEventListener("click", (event) => {
+  if (!screenshot || marks.length >= 2) return;
+
+  const rect = gameCanvas.getBoundingClientRect();
+
+  const x = Math.round(
+    (event.clientX - rect.left) *
+    gameCanvas.width / rect.width
+  );
+
+  const y = Math.round(
+    (event.clientY - rect.top) *
+    gameCanvas.height / rect.height
+  );
+
+  marks.push({ x, y });
+
+  ctx.drawImage(screenshot, 0, 0);
+
+  marks.forEach((point, index) => {
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, 10, 0, Math.PI * 2);
+    ctx.fillStyle = index === 0 ? "#00ff66" : "#ff3333";
+    ctx.fill();
+  });
+
+  if (marks.length === 1) {
+    visionStatus.textContent =
+      "Spieler markiert. Jetzt Hindernis markieren.";
+  } else {
+    const distance = Math.round(
+      Math.hypot(
+        marks[1].x - marks[0].x,
+        marks[1].y - marks[0].y
+      )
+    );
+
+    visionStatus.textContent =
+      "Erkannt! Abstand: " + distance + " Pixel.";
+  }
+});
+
+document.getElementById("resetVision").onclick = () => {
+  marks = [];
+
+  if (screenshot) {
+    ctx.drawImage(screenshot, 0, 0);
+  }
+
+  visionStatus.textContent = "Markierungen gelöscht.";
+};});
 </script>
+
+<section class="card">
+  <h2>👁️ KI – Spielfelderkennung</h2>
+  <p>
+    Lade einen Screenshot von Level Devil hoch.
+    Markiere Spieler und Hindernisse.
+  </p>
+
+  <input type="file" id="gameImage" accept="image/*">
+
+  <canvas
+    id="gameCanvas"
+    style="width:100%;margin-top:12px;border-radius:10px;touch-action:pan-y"
+  ></canvas>
+
+  <p id="visionStatus">
+    Warte auf einen Screenshot.
+  </p>
+
+  <button id="resetVision" class="secondary full">
+    Markierungen zurücksetzen
+  </button>
+</section>
 </body>
 </html>

@@ -101,6 +101,41 @@ button, .btn {
     border-left: 3px solid #e6a23c;
     padding-left: 10px;
 }
+
+.result-item {
+    padding: 10px;
+    margin: 8px 0;
+    background: #111827;
+    border-radius: 8px;
+    border-left: 3px solid #00ff88;
+}
+
+.result-item small {
+    display: block;
+    color: #aab4c7;
+    margin-top: 5px;
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 12px 0;
+    color: #aab4c7;
+    font-size: 13px;
+}
+
+.green { color: #00ff88; }
+.orange { color: #ffb347; }
+.blue { color: #63c9ff; }
+
+@media (max-width: 430px) {
+    body { padding: 10px; }
+    .card { padding: 14px; }
+    .grid { gap: 6px; }
+    .stat { padding: 10px; }
+    .stat b { font-size: 20px; }
+}
 </style>
 </head>
 
@@ -112,7 +147,7 @@ button, .btn {
 <div>
 <div class="tag">DEIN LERNENDER SPIELASSISTENT</div>
 <h1>LEVEL DEVIL AI</h1>
-<div class="muted">Version 2.1 · Bildanalyse</div>
+<div class="muted">Version 2.2 · Erweiterte Vermutungsanalyse</div>
 </div>
 </header>
 
@@ -144,17 +179,36 @@ Level Devil auf Poki öffnen ↗
 </section>
 
 <section class="card">
-<h2>🖼️ Screenshot analysieren</h2>
+<h2>🖼️ Spielfeld analysieren</h2>
 <p class="muted">
-Wähle einen Screenshot aus. Die Analyse startet automatisch.
+Wähle einen Screenshot aus. Die Analyse sucht nach hellen und dunklen Bereichen und erstellt daraus Vermutungen.
 </p>
 
 <input type="file" id="levelImageInput" accept="image/*">
 
 <canvas id="levelCanvas"></canvas>
 
+<div class="legend">
+<span class="green">■ Helle Bereiche</span>
+<span class="orange">■ Dunkle Bereiche</span>
+</div>
+
 <p id="detectionResult" class="muted">
 Noch kein Bild geladen.
+</p>
+
+<h3>🧠 Vermutete Spielelemente</h3>
+<div id="guesses" class="muted">
+Noch keine Vermutungen vorhanden.
+</div>
+
+<h3>🛣️ Möglicher Spielweg</h3>
+<p id="pathGuess" class="muted">
+Warte auf eine Bildanalyse.
+</p>
+
+<p class="notice muted">
+Alle Ergebnisse sind nur Vermutungen. Die Bildanalyse kann Objekte verwechseln und kennt die tatsächlichen Spielregeln nicht.
 </p>
 </section>
 
@@ -208,14 +262,13 @@ Deine Notizen werden lokal im Browser gespeichert.
 Die Bildanalyse findet ebenfalls direkt auf deinem Gerät statt.
 </p>
 <p class="muted notice">
-Dies ist noch kein autonomer Spielbot. Die App kann keine
-Eingaben in einem anderen Safari-Tab ausführen.
+Dies ist noch kein autonomer Spielbot. Die App kann keine Eingaben in einem anderen Safari-Tab ausführen.
 </p>
 </section>
 
 <footer class="muted"
 style="text-align:center;margin-top:20px">
-Level Devil AI · Deine Daten bleiben lokal
+Level Devil AI · Version 2.2
 </footer>
 
 </main>
@@ -333,41 +386,175 @@ $("backup").addEventListener("click", () => {
     URL.revokeObjectURL(url);
 });
 
-// AUTOMATISCHE BILDERKENNUNG
+// BILDANALYSE
+
+function findComponents(mask, cols, rows, minimum = 4) {
+    const total = cols * rows;
+    const visited = new Uint8Array(total);
+    const components = [];
+
+    for (let start = 0; start < total; start++) {
+        if (!mask[start] || visited[start]) continue;
+
+        const queue = [start];
+        visited[start] = 1;
+
+        let head = 0;
+        let minX = cols;
+        let minY = rows;
+        let maxX = 0;
+        let maxY = 0;
+        let count = 0;
+
+        while (head < queue.length) {
+            const current = queue[head++];
+            const x = current % cols;
+            const y = Math.floor(current / cols);
+
+            count++;
+
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+
+            const neighbors = [
+                [x - 1, y],
+                [x + 1, y],
+                [x, y - 1],
+                [x, y + 1]
+            ];
+
+            for (const [nx, ny] of neighbors) {
+                if (
+                    nx < 0 || nx >= cols ||
+                    ny < 0 || ny >= rows
+                ) continue;
+
+                const next = ny * cols + nx;
+
+                if (mask[next] && !visited[next]) {
+                    visited[next] = 1;
+                    queue.push(next);
+                }
+            }
+        }
+
+        if (count >= minimum) {
+            components.push({
+                minX,
+                minY,
+                maxX,
+                maxY,
+                count,
+                boxWidth: maxX - minX + 1,
+                boxHeight: maxY - minY + 1
+            });
+        }
+    }
+
+    return components;
+}
+
+function classifyComponent(item, width, height, type) {
+    const ratio = item.boxWidth / item.boxHeight;
+    const area = item.boxWidth * item.boxHeight;
+    const total = Math.ceil(width / 3) * Math.ceil(height / 3);
+    const areaRatio = area / total;
+
+    if (type === "dark") {
+        if (areaRatio > 0.18) {
+            return null;
+        }
+
+        if (ratio > 0.55 && ratio < 1.8) {
+            return {
+                name: "Mögliche Spielfigur oder dunkles Objekt",
+                detail: "Kompakter dunkler Bereich. Die Spielfigur könnte hier sein.",
+                color: "#ffb347"
+            };
+        }
+
+        if (ratio > 2.2) {
+            return {
+                name: "Mögliches dunkles Hindernis",
+                detail: "Breiter dunkler Bereich. Könnte ein Hindernis sein.",
+                color: "#ffb347"
+            };
+        }
+
+        return {
+            name: "Unbekanntes dunkles Objekt",
+            detail: "Die Form lässt keine sichere Zuordnung zu.",
+            color: "#ffb347"
+        };
+    }
+
+    if (areaRatio > 0.18) {
+        return null;
+    }
+
+    if (ratio > 2.5) {
+        return {
+            name: "Mögliche Plattform oder Boden",
+            detail: "Breiter, flacher heller Bereich.",
+            color: "#00ff88"
+        };
+    }
+
+    if (ratio < 0.45) {
+        return {
+            name: "Mögliches Tor oder senkrechtes Hindernis",
+            detail: "Schmaler, hoher heller Bereich.",
+            color: "#00ff88"
+        };
+    }
+
+    if (item.count < 12) {
+        return {
+            name: "Mögliche Falle oder Stacheln",
+            detail: "Kleiner heller Bereich. Könnte eine Falle sein.",
+            color: "#00ff88"
+        };
+    }
+
+    return {
+        name: "Unbekannter heller Bereich",
+        detail: "Könnte ein Spielelement sein.",
+        color: "#00ff88"
+    };
+}
 
 $("levelImageInput").addEventListener("change", event => {
-
     const file = event.target.files[0];
     if (!file) return;
 
     $("detectionResult").textContent =
-        "Bild wird analysiert ...";
+        "Bild wird untersucht ...";
+
+    $("guesses").textContent = "Analyse läuft ...";
+    $("pathGuess").textContent = "Wird berechnet ...";
 
     const image = new Image();
     const url = URL.createObjectURL(file);
 
     image.onload = () => {
-
         const canvas = $("levelCanvas");
         const ctx = canvas.getContext("2d", {
             willReadFrequently: true
         });
 
-        // Bild auf maximal 1200 Pixel verkleinern
         const scale = Math.min(
             1,
-            1200 / Math.max(image.width, image.height)
+            1000 / Math.max(image.width, image.height)
         );
 
         canvas.width = Math.round(image.width * scale);
         canvas.height = Math.round(image.height * scale);
 
         ctx.drawImage(
-            image,
-            0,
-            0,
-            canvas.width,
-            canvas.height
+            image, 0, 0,
+            canvas.width, canvas.height
         );
 
         const width = canvas.width;
@@ -377,130 +564,77 @@ $("levelImageInput").addEventListener("change", event => {
             0, 0, width, height
         );
 
-        // Kleine Bildbereiche untersuchen
         const step = 3;
-
         const cols = Math.ceil(width / step);
         const rows = Math.ceil(height / step);
-
         const total = cols * rows;
-        const visited = new Uint8Array(total);
-        const bright = new Uint8Array(total);
 
-        // Helle Bildbereiche erkennen
+        const bright = new Uint8Array(total);
+        const dark = new Uint8Array(total);
+
         for (let y = 0; y < rows; y++) {
             for (let x = 0; x < cols; x++) {
-
-                const px = Math.min(
-                    x * step + 1,
-                    width - 1
-                );
-
-                const py = Math.min(
-                    y * step + 1,
-                    height - 1
-                );
-
+                const px = Math.min(x * step + 1, width - 1);
+                const py = Math.min(y * step + 1, height - 1);
                 const i = (py * width + px) * 4;
 
                 const r = pixels.data[i];
                 const g = pixels.data[i + 1];
                 const b = pixels.data[i + 2];
 
-                const brightness =
-                    (r + g + b) / 3;
+                const brightness = (r + g + b) / 3;
+
+                const index = y * cols + x;
 
                 if (brightness > 170) {
-                    bright[y * cols + x] = 1;
+                    bright[index] = 1;
+                }
+
+                if (brightness < 65) {
+                    dark[index] = 1;
                 }
             }
         }
 
-        const components = [];
+        const brightComponents =
+            findComponents(bright, cols, rows, 4);
 
-        // Zusammenhängende Bereiche suchen
-        for (let start = 0; start < total; start++) {
+        const darkComponents =
+            findComponents(dark, cols, rows, 4);
 
-            if (!bright[start] || visited[start]) {
-                continue;
-            }
+        const guesses = [];
 
-            const queue = [start];
-            visited[start] = 1;
+        function addGuesses(components, type) {
+            components.forEach(item => {
+                const guess = classifyComponent(
+                    item, width, height, type
+                );
 
-            let head = 0;
+                if (!guess) return;
 
-            let minX = cols;
-            let minY = rows;
-            let maxX = 0;
-            let maxY = 0;
+                const box = {
+                    x: item.minX * step,
+                    y: item.minY * step,
+                    w: item.boxWidth * step,
+                    h: item.boxHeight * step
+                };
 
-            let count = 0;
-
-            while (head < queue.length) {
-
-                const current = queue[head++];
-                const x = current % cols;
-                const y = Math.floor(current / cols);
-
-                count++;
-
-                minX = Math.min(minX, x);
-                minY = Math.min(minY, y);
-                maxX = Math.max(maxX, x);
-                maxY = Math.max(maxY, y);
-
-                const neighbors = [
-                    [x - 1, y],
-                    [x + 1, y],
-                    [x, y - 1],
-                    [x, y + 1]
-                ];
-
-                for (const [nx, ny] of neighbors) {
-
-                    if (
-                        nx < 0 || nx >= cols ||
-                        ny < 0 || ny >= rows
-                    ) {
-                        continue;
-                    }
-
-                    const next = ny * cols + nx;
-
-                    if (
-                        bright[next] &&
-                        !visited[next]
-                    ) {
-                        visited[next] = 1;
-                        queue.push(next);
-                    }
-                }
-            }
-
-            // Kleine Bildpunkte ignorieren
-            if (count >= 4) {
-
-                const area = count / total;
-
-                // Große zusammenhängende Flächen ignorieren
-                if (area < 0.35) {
-                    components.push({
-                        x: minX * step,
-                        y: minY * step,
-                        w: (maxX - minX + 1) * step,
-                        h: (maxY - minY + 1) * step,
-                        count
-                    });
-                }
-            }
+                guesses.push({
+                    ...guess,
+                    ...box,
+                    count: item.count
+                });
+            });
         }
 
-        // Einzelne erkannte Bereiche markieren
-        ctx.strokeStyle = "#00ff88";
+        addGuesses(brightComponents, "bright");
+        addGuesses(darkComponents, "dark");
+
+        // Markierungen zeichnen
         ctx.lineWidth = Math.max(2, width / 400);
 
-        components.forEach(item => {
+        guesses.forEach(item => {
+            ctx.strokeStyle = item.color;
             ctx.strokeRect(
                 item.x,
                 item.y,
@@ -509,10 +643,60 @@ $("levelImageInput").addEventListener("change", event => {
             );
         });
 
+        // Ergebnisse anzeigen
+        $("guesses").innerHTML = "";
+
+        if (guesses.length === 0) {
+            $("guesses").textContent =
+                "Keine passenden Bereiche gefunden.";
+        } else {
+            guesses.forEach((item, index) => {
+                const div = document.createElement("div");
+                div.className = "result-item";
+
+                const title = document.createElement("strong");
+                title.textContent =
+                    (index + 1) + ". " + item.name;
+
+                const detail = document.createElement("small");
+                detail.textContent =
+                    item.detail + " Nur eine Vermutung.";
+
+                div.append(title, detail);
+                $("guesses").appendChild(div);
+            });
+        }
+
+        const darkCount = guesses.filter(
+            item => item.color === "#ffb347"
+        ).length;
+
+        const brightCount = guesses.filter(
+            item => item.color === "#00ff88"
+        ).length;
+
         $("detectionResult").textContent =
-            components.length +
-            " zusammenhängende helle Bereiche erkannt. " +
-            "Grüne Vierecke markieren die Bereiche.";
+            guesses.length + " mögliche Objekte gefunden: " +
+            brightCount + " helle und " +
+            darkCount + " dunkle Bereiche.";
+
+        // Grobe Weg-Vermutung
+        const platformGuesses = guesses.filter(
+            item =>
+                item.name.includes("Plattform") ||
+                item.name.includes("Boden")
+        );
+
+        if (platformGuesses.length > 0) {
+            $("pathGuess").textContent =
+                "Es wurden mögliche Plattformen gefunden. " +
+                "Ein möglicher Weg könnte über diese Bereiche führen. " +
+                "Ob er sicher ist, kann die KI noch nicht beurteilen.";
+        } else {
+            $("pathGuess").textContent =
+                "Noch keine eindeutigen Plattform-Vermutungen. " +
+                "Ein möglicher Spielweg kann nicht zuverlässig geschätzt werden.";
+        }
 
         URL.revokeObjectURL(url);
     };
@@ -532,3 +716,4 @@ render();
 
 </body>
 </html>
+

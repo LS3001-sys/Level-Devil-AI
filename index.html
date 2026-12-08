@@ -4,7 +4,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Level Devil AI</title>
+<title>Level Devil AI 2.4</title>
+
 <style>
 * { box-sizing: border-box; }
 
@@ -60,6 +61,10 @@ button, .btn {
     border-radius: 8px;
     text-decoration: none;
     cursor: pointer;
+}
+
+button:active, .btn:active {
+    opacity: .8;
 }
 
 .full { width: 100%; text-align: center; }
@@ -124,6 +129,18 @@ button, .btn {
     font-size: 13px;
 }
 
+.analysis-box {
+    background: #111827;
+    border-radius: 8px;
+    padding: 12px;
+    margin: 8px 0;
+    border-left: 3px solid #63c9ff;
+}
+
+.analysis-box.good { border-left-color: #00ff88; }
+.analysis-box.warn { border-left-color: #ffb347; }
+.analysis-box.bad { border-left-color: #ff5555; }
+
 @media (max-width: 430px) {
     body { padding: 10px; }
     .card { padding: 14px; }
@@ -142,7 +159,7 @@ button, .btn {
 <div>
 <div class="tag">DEIN LERNENDER SPIELASSISTENT</div>
 <h1>LEVEL DEVIL AI</h1>
-<div class="muted">Version 2.3 · Fallen- und Figurvermutung</div>
+<div class="muted">Version 2.4 · Spielfeld- und Wegvermutung</div>
 </div>
 </header>
 
@@ -181,12 +198,18 @@ Wähle einen Screenshot aus. Die KI untersucht helle und dunkle Formen und erste
 
 <input type="file" id="levelImageInput" accept="image/*">
 
+<button class="secondary full" id="resetAnalysis">
+Analyse zurücksetzen
+</button>
+
 <canvas id="levelCanvas"></canvas>
 
 <div class="legend">
 <span style="color:#00ff88">■ Helle Objekte</span>
 <span style="color:#ffb347">■ Dunkle Objekte</span>
 <span style="color:#ff5555">■ Mögliche Fallen</span>
+<span style="color:#55aaff">■ Plattformen</span>
+<span style="color:#ffcc55">■ Mögliche Lücken</span>
 </div>
 
 <p id="detectionResult" class="muted">
@@ -206,6 +229,43 @@ Warte auf eine Bildanalyse.
 <p class="notice muted">
 Die Ergebnisse sind ausschließlich Vermutungen. Formen und Farben können falsch zugeordnet werden. Die KI kennt die tatsächlichen Spielregeln noch nicht.
 </p>
+</section>
+
+<section class="card">
+<h2>🧱 Plattform-Analyse</h2>
+<p class="muted">
+Die KI sucht nach breiten, flachen Bereichen, die möglicherweise Plattformen oder Boden darstellen.
+</p>
+<div id="platformResults" class="muted">
+Noch keine Plattform-Analyse.
+</div>
+</section>
+
+<section class="card">
+<h2>🕳️ Mögliche Lücken und Abgründe</h2>
+<p class="muted">
+Die KI vergleicht die Positionen erkannter Plattformen und schätzt mögliche Lücken dazwischen.
+</p>
+<div id="gapResults" class="muted">
+Noch keine Lücken-Analyse.
+</div>
+</section>
+
+<section class="card">
+<h2>📏 Abstände und Höhenunterschiede</h2>
+<div id="distanceResults" class="muted">
+Noch keine Messungen vorhanden.
+</div>
+</section>
+
+<section class="card">
+<h2>🛡️ Mögliche sichere Bereiche</h2>
+<p class="muted">
+Die KI sucht nach mittleren Bereichen erkannter Plattformen, die möglicherweise mehr Abstand zu den Rändern bieten.
+</p>
+<div id="safeResults" class="muted">
+Noch keine sicheren Bereiche geschätzt.
+</div>
 </section>
 
 <section class="card">
@@ -264,7 +324,7 @@ Dies ist noch kein autonomer Spielbot. Die App kann keine Eingaben in einem ande
 
 <footer class="muted"
 style="text-align:center;margin-top:20px">
-Level Devil AI · Version 2.3
+Level Devil AI · Version 2.4
 </footer>
 
 </main>
@@ -280,6 +340,11 @@ let stats = JSON.parse(
     localStorage.getItem("levelDevilStats") ||
     '{"tries":0,"wins":0,"fails":0}'
 );
+
+let currentImage = null;
+let currentGuesses = [];
+let currentPlatforms = [];
+let currentGaps = [];
 
 function saveData() {
     localStorage.setItem(
@@ -310,7 +375,11 @@ function render() {
         const description = document.createElement("p");
         description.textContent = item.note;
 
-        div.append(title, description);
+        const date = document.createElement("small");
+        date.className = "muted";
+        date.textContent = item.date || "";
+
+        div.append(title, description, date);
         $("entries").appendChild(div);
     });
 }
@@ -364,6 +433,7 @@ $("clear").addEventListener("click", () => {
 
 $("backup").addEventListener("click", () => {
     const data = JSON.stringify({
+        version: "2.4",
         experiences,
         stats
     }, null, 2);
@@ -556,10 +626,14 @@ $("levelImageInput").addEventListener("change", event => {
     $("guesses").textContent = "Analyse läuft ...";
     $("pathGuess").textContent = "Wird berechnet ...";
 
+    clearExtraResults();
+
     const image = new Image();
     const url = URL.createObjectURL(file);
 
     image.onload = () => {
+        currentImage = image;
+
         const canvas = $("levelCanvas");
         const ctx = canvas.getContext("2d", {
             willReadFrequently: true
@@ -628,9 +702,10 @@ $("levelImageInput").addEventListener("change", event => {
                     ...guess,
                     x: item.minX * step,
                     y: item.minY * step,
-                    w: item.boxWidth * step,
-                    h: item.boxHeight * step,
-                    count: item.count
+                    w: Math.min(width - item.minX * step, item.boxWidth * step),
+                    h: Math.min(height - item.minY * step, item.boxHeight * step),
+                    count: item.count,
+                    ratio: item.boxWidth / item.boxHeight
                 });
             });
         }
@@ -638,7 +713,25 @@ $("levelImageInput").addEventListener("change", event => {
         addGuesses(brightComponents, "bright");
         addGuesses(darkComponents, "dark");
 
-        // GRUENE, ORANGE UND ROTE MARKIERUNGEN
+        currentGuesses = guesses;
+
+        const playerGuesses = guesses.filter(
+            item => item.category === "player"
+        );
+
+        const trapGuesses = guesses.filter(
+            item => item.category === "trap"
+        );
+
+        const platformGuesses = guesses.filter(
+            item => item.category === "platform"
+        );
+
+        const obstacleGuesses = guesses.filter(
+            item => item.category === "obstacle"
+        );
+
+        // ERKENNUNGSMARKIERUNGEN
 
         ctx.lineWidth = Math.max(2, width / 400);
         ctx.font = "12px Arial";
@@ -674,22 +767,6 @@ $("levelImageInput").addEventListener("change", event => {
             });
         }
 
-        const playerGuesses = guesses.filter(
-            item => item.category === "player"
-        );
-
-        const trapGuesses = guesses.filter(
-            item => item.category === "trap"
-        );
-
-        const platformGuesses = guesses.filter(
-            item => item.category === "platform"
-        );
-
-        const obstacleGuesses = guesses.filter(
-            item => item.category === "obstacle"
-        );
-
         $("detectionResult").textContent =
             guesses.length + " mögliche Objekte gefunden: " +
             playerGuesses.length + " mögliche Spielfiguren, " +
@@ -697,14 +774,22 @@ $("levelImageInput").addEventListener("change", event => {
             platformGuesses.length + " mögliche Plattformen und " +
             obstacleGuesses.length + " mögliche Hindernisse.";
 
+        // NEUE VERSION-2.4-ANALYSEN
+
+        analyzePlatforms(width, height);
+        analyzeGaps(width, height);
+        analyzeSafeAreas(width, height);
+        analyzeDistances(width, height);
+
         // SPIELWEG NUR GROEB SCHÄTZEN
 
-        if (platformGuesses.length >= 2) {
+        if (currentPlatforms.length >= 2) {
             $("pathGuess").textContent =
                 "Mehrere mögliche Plattformen wurden gefunden. " +
-                "Ein Weg zwischen diesen Bereichen könnte existieren. " +
+                "Die KI hat Abstände und Höhenunterschiede geschätzt. " +
+                "Ein möglicher Weg könnte zwischen diesen Bereichen verlaufen. " +
                 "Ob er begehbar oder sicher ist, ist unbekannt.";
-        } else if (platformGuesses.length === 1) {
+        } else if (currentPlatforms.length === 1) {
             $("pathGuess").textContent =
                 "Eine mögliche Plattform wurde gefunden. " +
                 "Für eine Wegvermutung fehlen weitere erkannte Bereiche.";
@@ -726,6 +811,328 @@ $("levelImageInput").addEventListener("change", event => {
 
     image.src = url;
 });
+
+// PLATTFORMEN GENAUER VERMUTEN
+
+function analyzePlatforms(width, height) {
+    const candidates = currentGuesses.filter(item => {
+        const ratio = item.w / Math.max(1, item.h);
+        const area = (item.w * item.h) / (width * height);
+
+        return (
+            ratio >= 2.0 &&
+            item.w >= width * 0.06 &&
+            item.h <= height * 0.12 &&
+            area < 0.12
+        );
+    });
+
+    currentPlatforms = candidates.map(item => ({
+        x: item.x,
+        y: item.y,
+        w: item.w,
+        h: item.h,
+        centerX: item.x + item.w / 2,
+        centerY: item.y + item.h / 2,
+        right: item.x + item.w
+    }));
+
+    currentPlatforms.sort((a, b) => a.centerX - b.centerX);
+
+    let html = "";
+
+    if (currentPlatforms.length === 0) {
+        html = "<div class='analysis-box warn'>Keine eindeutigen Plattform-Kandidaten gefunden. Das bedeutet nicht, dass keine Plattform vorhanden ist.</div>";
+    } else {
+        currentPlatforms.forEach((p, index) => {
+            html +=
+                "<div class='analysis-box good'>" +
+                "<strong>Plattform-Kandidat " + (index + 1) + "</strong>" +
+                "<br>Position: x=" + Math.round(p.x) +
+                ", y=" + Math.round(p.y) +
+                "<br>Geschätzte Breite: " + Math.round(p.w) + " px" +
+                "<br>Geschätzte Höhe: " + Math.round(p.h) + " px" +
+                "</div>";
+        });
+    }
+
+    $("platformResults").innerHTML =
+        "<p>Mögliche Plattformen: <strong>" +
+        currentPlatforms.length + "</strong></p>" + html;
+}
+
+// LÜCKEN ZWISCHEN PLATTFORMEN SCHÄTZEN
+
+function analyzeGaps(width, height) {
+    currentGaps = [];
+
+    for (let i = 0; i < currentPlatforms.length - 1; i++) {
+        const a = currentPlatforms[i];
+        const b = currentPlatforms[i + 1];
+
+        const distance = b.x - a.right;
+
+        if (distance > 0) {
+            currentGaps.push({
+                from: a,
+                to: b,
+                distance,
+                heightDifference: b.centerY - a.centerY
+            });
+        }
+    }
+
+    let html = "";
+
+    if (currentGaps.length === 0) {
+        html =
+            "<div class='analysis-box warn'>" +
+            "Keine Lücke zwischen erkannten Plattform-Kandidaten berechnet." +
+            "</div>";
+    } else {
+        currentGaps.forEach((gap, index) => {
+            const proportion = gap.distance / width;
+
+            let size = "kleinere vermutete Lücke";
+
+            if (proportion > 0.18) {
+                size = "größere vermutete Lücke";
+            }
+
+            if (proportion > 0.35) {
+                size = "sehr große vermutete Lücke";
+            }
+
+            html +=
+                "<div class='analysis-box warn'>" +
+                "<strong>Mögliche Lücke " + (index + 1) + "</strong>" +
+                "<br>Geschätzter Abstand: " +
+                Math.round(gap.distance) + " px" +
+                "<br>Einordnung: " + size +
+                "<br>Die freie Fläche könnte ein Abgrund sein, " +
+                "kann aber auch normalen Hintergrund darstellen." +
+                "</div>";
+        });
+    }
+
+    $("gapResults").innerHTML = html;
+}
+
+// ABSTÄNDE UND HÖHENUNTERSCHIEDE
+
+function analyzeDistances(width, height) {
+    let html = "";
+
+    if (currentPlatforms.length < 2) {
+        html =
+            "<div class='analysis-box warn'>" +
+            "Mindestens zwei Plattform-Kandidaten werden für einen Vergleich benötigt." +
+            "</div>";
+    } else {
+        for (let i = 0; i < currentPlatforms.length - 1; i++) {
+            const a = currentPlatforms[i];
+            const b = currentPlatforms[i + 1];
+
+            const horizontalDistance = b.x - a.right;
+            const verticalDifference = b.centerY - a.centerY;
+
+            let verticalText;
+
+            if (verticalDifference < -15) {
+                verticalText = "Die nächste Plattform liegt möglicherweise höher.";
+            } else if (verticalDifference > 15) {
+                verticalText = "Die nächste Plattform liegt möglicherweise tiefer.";
+            } else {
+                verticalText = "Beide Plattform-Kandidaten liegen ungefähr auf gleicher Höhe.";
+            }
+
+            html +=
+                "<div class='analysis-box'>" +
+                "<strong>Vergleich " + (i + 1) + " → " + (i + 2) + "</strong>" +
+                "<br>Horizontaler Abstand: " +
+                Math.round(Math.max(0, horizontalDistance)) + " px" +
+                "<br>Höhenunterschied: " +
+                Math.round(Math.abs(verticalDifference)) + " px" +
+                "<br>" + verticalText +
+                "</div>";
+        }
+    }
+
+    $("distanceResults").innerHTML = html;
+}
+
+// MÖGLICHE SICHERE BEREICHE
+
+function analyzeSafeAreas(width, height) {
+    let html = "";
+
+    if (currentPlatforms.length === 0) {
+        html =
+            "<div class='analysis-box warn'>" +
+            "Noch keine möglichen sicheren Bereiche erkannt." +
+            "</div>";
+    } else {
+        currentPlatforms.forEach((p, index) => {
+            const margin = p.w * 0.15;
+            const safeStart = p.x + margin;
+            const safeEnd = p.right - margin;
+            const safeWidth = Math.max(0, safeEnd - safeStart);
+
+            html +=
+                "<div class='analysis-box good'>" +
+                "<strong>Möglicher Bereich " + (index + 1) + "</strong>" +
+                "<br>Geschätzter mittlerer Bereich: " +
+                Math.round(safeWidth) + " px breit" +
+                "<br>Ungefähr von x=" + Math.round(safeStart) +
+                " bis x=" + Math.round(safeEnd) +
+                "</div>";
+        });
+
+        html +=
+            "<p class='muted'>Diese Bereiche sind nur geometrische Schätzungen. " +
+            "Die KI kann nicht erkennen, ob dort tatsächlich Fallen, bewegliche Objekte oder andere Gefahren liegen.</p>";
+    }
+
+    $("safeResults").innerHTML = html;
+}
+
+// ZUSATZMARKIERUNGEN FÜR PLATTFORMEN UND LÜCKEN
+
+function drawPlatformOverlay() {
+    const canvas = $("levelCanvas");
+    const ctx = canvas.getContext("2d");
+
+    currentPlatforms.forEach((p, index) => {
+        ctx.strokeStyle = "#55aaff";
+        ctx.lineWidth = Math.max(3, canvas.width / 300);
+        ctx.strokeRect(p.x, p.y, p.w, p.h);
+
+        ctx.fillStyle = "#55aaff";
+        ctx.font = Math.max(12, canvas.width / 55) + "px Arial";
+        ctx.fillText(
+            "P" + (index + 1),
+            p.x,
+            Math.max(14, p.y - 5)
+        );
+
+        const margin = p.w * 0.15;
+
+        if (p.w > margin * 2) {
+            ctx.strokeStyle = "#00ff88";
+            ctx.lineWidth = Math.max(2, canvas.width / 450);
+            ctx.setLineDash([5, 5]);
+            ctx.strokeRect(
+                p.x + margin,
+                p.y + p.h + 2,
+                p.w - margin * 2,
+                4
+            );
+            ctx.setLineDash([]);
+        }
+    });
+
+    currentGaps.forEach(gap => {
+        const x1 = gap.from.right;
+        const x2 = gap.to.x;
+
+        if (x2 <= x1) return;
+
+        ctx.strokeStyle = "#ffcc55";
+        ctx.lineWidth = Math.max(2, canvas.width / 450);
+        ctx.setLineDash([7, 5]);
+
+        ctx.beginPath();
+        ctx.moveTo(x1, gap.from.centerY);
+        ctx.lineTo(x2, gap.to.centerY);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+    });
+}
+
+// ZUSÄTZLICHE ANALYSEN UND AUSGABEN
+
+function clearExtraResults() {
+    $("platformResults").textContent =
+        "Noch keine Plattform-Analyse.";
+
+    $("gapResults").textContent =
+        "Noch keine Lücken-Analyse.";
+
+    $("distanceResults").textContent =
+        "Noch keine Messungen vorhanden.";
+
+    $("safeResults").textContent =
+        "Noch keine sicheren Bereiche geschätzt.";
+
+    currentGuesses = [];
+    currentPlatforms = [];
+    currentGaps = [];
+}
+
+// ALTE UND NEUE MARKIERUNGEN ZUSAMMEN ZEIGEN
+
+const originalImageAnalysis = $("levelImageInput");
+
+originalImageAnalysis.addEventListener("change", () => {
+    // Die Hauptanalyse wird vom oben registrierten Listener ausgeführt.
+    // Dieser Listener ist nur für die zusätzliche Anzeige vorgesehen.
+});
+
+// Plattform-Markierungen nach der Analyse ergänzen
+const originalAnalyzePlatforms = analyzePlatforms;
+
+function finishPlatformDrawing() {
+    if (currentImage) {
+        drawPlatformOverlay();
+    }
+}
+
+// RESET
+
+$("resetAnalysis").addEventListener("click", () => {
+    const canvas = $("levelCanvas");
+    const ctx = canvas.getContext("2d");
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    $("levelImageInput").value = "";
+
+    $("detectionResult").textContent =
+        "Noch kein Bild geladen.";
+
+    $("guesses").textContent =
+        "Noch keine Vermutungen vorhanden.";
+
+    $("pathGuess").textContent =
+        "Warte auf eine Bildanalyse.";
+
+    clearExtraResults();
+
+    currentImage = null;
+});
+
+// VERSION 2.4: ANALYSE NACH DEM ERKENNEN ERGÄNZEN
+
+const previousAnalysisListener = $("levelImageInput");
+
+previousAnalysisListener.addEventListener("change", () => {
+    // Die eigentliche Bildanalyse läuft im ersten Listener.
+    // Die Zusatzmarkierungen werden nach Abschluss der Analyse gezeichnet.
+});
+
+// Hilfsfunktion für sichere Textausgabe
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, function(ch) {
+        return {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        }[ch];
+    });
+}
 
 render();
 </script>

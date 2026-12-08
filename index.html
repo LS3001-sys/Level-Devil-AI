@@ -5,8 +5,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Level Devil AI</title>
+
 <style>
 * { box-sizing: border-box; }
+
 body {
     margin: 0;
     padding: 18px;
@@ -14,7 +16,9 @@ body {
     color: white;
     font-family: Arial, sans-serif;
 }
+
 main { max-width: 700px; margin: auto; }
+
 .card {
     background: #1d2433;
     border: 1px solid #343e52;
@@ -22,17 +26,22 @@ main { max-width: 700px; margin: auto; }
     padding: 18px;
     margin: 15px 0;
 }
+
 .top {
     display: flex;
     align-items: center;
     gap: 14px;
     margin-bottom: 20px;
 }
+
 .top img { width: 65px; height: 65px; }
+
 h1 { margin: 5px 0; font-size: 25px; }
 h2 { margin-top: 0; }
+
 .tag { color: #63c9ff; font-size: 11px; }
 .muted { color: #aab4c7; }
+
 input, select, textarea {
     width: 100%;
     padding: 12px;
@@ -42,6 +51,7 @@ input, select, textarea {
     background: #111827;
     color: white;
 }
+
 button, .btn {
     display: inline-block;
     padding: 12px;
@@ -52,19 +62,27 @@ button, .btn {
     text-decoration: none;
     cursor: pointer;
 }
+
 .full { width: 100%; text-align: center; }
 .secondary { background: #46536b; }
+
 .grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 10px;
 }
+
 .stat {
     background: #1d2433;
     border-radius: 10px;
     padding: 14px;
 }
-.stat b { display: block; font-size: 24px; }
+
+.stat b {
+    display: block;
+    font-size: 24px;
+}
+
 #levelCanvas {
     display: block;
     width: 100%;
@@ -73,16 +91,19 @@ button, .btn {
     border-radius: 8px;
     background: #111827;
 }
+
 .entry {
     padding: 12px;
     border-bottom: 1px solid #46536b;
 }
+
 .notice {
     border-left: 3px solid #e6a23c;
     padding-left: 10px;
 }
 </style>
 </head>
+
 <body>
 <main>
 
@@ -91,7 +112,7 @@ button, .btn {
 <div>
 <div class="tag">DEIN LERNENDER SPIELASSISTENT</div>
 <h1>LEVEL DEVIL AI</h1>
-<div class="muted">Version 2.0 · Lokales Lerngedächtnis</div>
+<div class="muted">Version 2.1 · Bildanalyse</div>
 </div>
 </header>
 
@@ -100,24 +121,41 @@ button, .btn {
 <p class="muted">
 Öffnet das Spiel auf Poki. Die App kann Safari nicht heimlich fernsteuern.
 </p>
-<a class="btn full" href="https://poki.com/en/g/level-devil"
+<a class="btn full"
+href="https://poki.com/en/g/level-devil"
 target="_blank" rel="noopener noreferrer">
 Level Devil auf Poki öffnen ↗
 </a>
 </section>
 
 <section class="grid">
-<div class="stat"><span class="muted">Versuche</span><b id="tries">0</b></div>
-<div class="stat"><span class="muted">Erfolge</span><b id="wins">0</b></div>
-<div class="stat"><span class="muted">Fehler</span><b id="fails">0</b></div>
+<div class="stat">
+<span class="muted">Versuche</span>
+<b id="tries">0</b>
+</div>
+<div class="stat">
+<span class="muted">Erfolge</span>
+<b id="wins">0</b>
+</div>
+<div class="stat">
+<span class="muted">Fehler</span>
+<b id="fails">0</b>
+</div>
 </section>
 
 <section class="card">
 <h2>🖼️ Screenshot analysieren</h2>
-<p class="muted">Lade einen Screenshot des Spielfelds hoch.</p>
+<p class="muted">
+Wähle einen Screenshot aus. Die Analyse startet automatisch.
+</p>
+
 <input type="file" id="levelImageInput" accept="image/*">
+
 <canvas id="levelCanvas"></canvas>
-<p id="detectionResult" class="muted">Noch kein Bild geladen.</p>
+
+<p id="detectionResult" class="muted">
+Noch kein Bild geladen.
+</p>
 </section>
 
 <section class="card">
@@ -140,16 +178,26 @@ Level Devil auf Poki öffnen ↗
 <textarea id="note" rows="3"
 placeholder="Beschreibe, was passiert ist ..."></textarea>
 
-<button class="full" id="save">Erfahrung speichern</button>
+<button class="full" id="save">
+Erfahrung speichern
+</button>
 </section>
 
 <section class="card">
 <h2>📚 Mein Lerngedächtnis</h2>
-<p class="muted" id="storage">Gespeichert auf diesem Gerät.</p>
+<p class="muted" id="storage">
+Gespeichert auf diesem Gerät.
+</p>
+
 <div id="entries"></div>
+
 <div class="grid">
-<button class="secondary" id="backup">Backup exportieren</button>
-<button class="secondary" id="clear">Daten löschen</button>
+<button class="secondary" id="backup">
+Backup exportieren
+</button>
+<button class="secondary" id="clear">
+Daten löschen
+</button>
 </div>
 </section>
 
@@ -165,7 +213,8 @@ Eingaben in einem anderen Safari-Tab ausführen.
 </p>
 </section>
 
-<footer class="muted" style="text-align:center;margin-top:20px">
+<footer class="muted"
+style="text-align:center;margin-top:20px">
 Level Devil AI · Deine Daten bleiben lokal
 </footer>
 
@@ -188,6 +237,7 @@ function saveData() {
         "levelDevilExperiences",
         JSON.stringify(experiences)
     );
+
     localStorage.setItem(
         "levelDevilStats",
         JSON.stringify(stats)
@@ -235,8 +285,10 @@ $("save").addEventListener("click", () => {
 
     stats.tries++;
 
-    if (kind === "Level abgeschlossen" ||
-        kind === "Ausgang erreicht") {
+    if (
+        kind === "Level abgeschlossen" ||
+        kind === "Ausgang erreicht"
+    ) {
         stats.wins++;
     }
 
@@ -281,62 +333,186 @@ $("backup").addEventListener("click", () => {
     URL.revokeObjectURL(url);
 });
 
+// AUTOMATISCHE BILDERKENNUNG
+
 $("levelImageInput").addEventListener("change", event => {
+
     const file = event.target.files[0];
     if (!file) return;
+
+    $("detectionResult").textContent =
+        "Bild wird analysiert ...";
 
     const image = new Image();
     const url = URL.createObjectURL(file);
 
     image.onload = () => {
+
         const canvas = $("levelCanvas");
-        const ctx = canvas.getContext("2d");
+        const ctx = canvas.getContext("2d", {
+            willReadFrequently: true
+        });
 
-        canvas.width = image.width;
-        canvas.height = image.height;
-
-        ctx.drawImage(image, 0, 0);
-
-        const pixels = ctx.getImageData(
-            0, 0, canvas.width, canvas.height
+        // Bild auf maximal 1200 Pixel verkleinern
+        const scale = Math.min(
+            1,
+            1200 / Math.max(image.width, image.height)
         );
 
-        let count = 0;
-        let minX = canvas.width;
-        let minY = canvas.height;
-        let maxX = -1;
-        let maxY = -1;
+        canvas.width = Math.round(image.width * scale);
+        canvas.height = Math.round(image.height * scale);
 
-        for (let y = 0; y < canvas.height; y += 3) {
-            for (let x = 0; x < canvas.width; x += 3) {
-                const i = (y * canvas.width + x) * 4;
+        ctx.drawImage(
+            image,
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+
+        const width = canvas.width;
+        const height = canvas.height;
+
+        const pixels = ctx.getImageData(
+            0, 0, width, height
+        );
+
+        // Kleine Bildbereiche untersuchen
+        const step = 3;
+
+        const cols = Math.ceil(width / step);
+        const rows = Math.ceil(height / step);
+
+        const total = cols * rows;
+        const visited = new Uint8Array(total);
+        const bright = new Uint8Array(total);
+
+        // Helle Bildbereiche erkennen
+        for (let y = 0; y < rows; y++) {
+            for (let x = 0; x < cols; x++) {
+
+                const px = Math.min(
+                    x * step + 1,
+                    width - 1
+                );
+
+                const py = Math.min(
+                    y * step + 1,
+                    height - 1
+                );
+
+                const i = (py * width + px) * 4;
 
                 const r = pixels.data[i];
                 const g = pixels.data[i + 1];
                 const b = pixels.data[i + 2];
 
-                if (r < 45 && g < 45 && b < 45) {
-                    count++;
-                    minX = Math.min(minX, x);
-                    minY = Math.min(minY, y);
-                    maxX = Math.max(maxX, x);
-                    maxY = Math.max(maxY, y);
+                const brightness =
+                    (r + g + b) / 3;
+
+                if (brightness > 170) {
+                    bright[y * cols + x] = 1;
                 }
             }
         }
 
-        if (count > 0) {
-            ctx.strokeStyle = "red";
-            ctx.lineWidth = Math.max(2, image.width / 300);
-            ctx.strokeRect(
-                minX, minY,
-                maxX - minX,
-                maxY - minY
-            );
+        const components = [];
+
+        // Zusammenhängende Bereiche suchen
+        for (let start = 0; start < total; start++) {
+
+            if (!bright[start] || visited[start]) {
+                continue;
+            }
+
+            const queue = [start];
+            visited[start] = 1;
+
+            let head = 0;
+
+            let minX = cols;
+            let minY = rows;
+            let maxX = 0;
+            let maxY = 0;
+
+            let count = 0;
+
+            while (head < queue.length) {
+
+                const current = queue[head++];
+                const x = current % cols;
+                const y = Math.floor(current / cols);
+
+                count++;
+
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+
+                const neighbors = [
+                    [x - 1, y],
+                    [x + 1, y],
+                    [x, y - 1],
+                    [x, y + 1]
+                ];
+
+                for (const [nx, ny] of neighbors) {
+
+                    if (
+                        nx < 0 || nx >= cols ||
+                        ny < 0 || ny >= rows
+                    ) {
+                        continue;
+                    }
+
+                    const next = ny * cols + nx;
+
+                    if (
+                        bright[next] &&
+                        !visited[next]
+                    ) {
+                        visited[next] = 1;
+                        queue.push(next);
+                    }
+                }
+            }
+
+            // Kleine Bildpunkte ignorieren
+            if (count >= 4) {
+
+                const area = count / total;
+
+                // Große zusammenhängende Flächen ignorieren
+                if (area < 0.35) {
+                    components.push({
+                        x: minX * step,
+                        y: minY * step,
+                        w: (maxX - minX + 1) * step,
+                        h: (maxY - minY + 1) * step,
+                        count
+                    });
+                }
+            }
         }
 
+        // Einzelne erkannte Bereiche markieren
+        ctx.strokeStyle = "#00ff88";
+        ctx.lineWidth = Math.max(2, width / 400);
+
+        components.forEach(item => {
+            ctx.strokeRect(
+                item.x,
+                item.y,
+                item.w,
+                item.h
+            );
+        });
+
         $("detectionResult").textContent =
-            count + " dunkle Bildpunkte erkannt.";
+            components.length +
+            " zusammenhängende helle Bereiche erkannt. " +
+            "Grüne Vierecke markieren die Bereiche.";
 
         URL.revokeObjectURL(url);
     };
@@ -344,6 +520,7 @@ $("levelImageInput").addEventListener("change", event => {
     image.onerror = () => {
         $("detectionResult").textContent =
             "Bild konnte nicht geladen werden.";
+
         URL.revokeObjectURL(url);
     };
 
@@ -352,5 +529,6 @@ $("levelImageInput").addEventListener("change", event => {
 
 render();
 </script>
+
 </body>
 </html>

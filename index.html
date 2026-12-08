@@ -70,4 +70,39 @@ $('backup').onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type
 $('clear').onclick=()=>{if(confirm('Alle gespeicherten Lerndaten löschen?')){data={tries:0,wins:0,fails:0,items:[]};persist();render();}};
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
 render();
+ 
+// LEVEL DEVIL KI – SPIELFELD-ERKENNUNG
+const levelInput = document.createElement("input");
+levelInput.type = "file";
+levelInput.accept = "image/*";
+levelInput.id = "levelImageInput";
+
+const levelTitle = document.createElement("h2");
+levelTitle.textContent = "KI – Spielfelderkennung";
+
+const levelCanvas = document.createElement("canvas");
+levelCanvas.id = "levelCanvas";
+levelCanvas.style.maxWidth = "100%";
+
+document.body.appendChild(levelTitle);
+document.body.appendChild(levelInput);
+document.body.appendChild(levelCanvas);
+
+levelInput.addEventListener("change", function(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const image = new Image();
+
+    image.onload = function() {
+        const ctx = levelCanvas.getContext("2d");
+        levelCanvas.width = image.width;
+        levelCanvas.height = image.height;
+        ctx.drawImage(image, 0, 0);
+
+        console.log("Spielfeld geladen:", image.width, image.height);
+    };
+
+    image.src = URL.createObjectURL(file);
+});
 </script></body></html>

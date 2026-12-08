@@ -99,36 +99,34 @@ levelInput.addEventListener("change", function(event) {
         levelCanvas.width = image.width;
         levelCanvas.height = image.height;
         ctx.drawImage(image, 0, 0);
-// Einfache Erkennung dunkler Spielfiguren
+// VERBESSERTE ERKENNUNG DUNKLER BEREICHE
 const pixels = ctx.getImageData(
-    0, 0, levelCanvas.width, levelCanvas.height
+    0, 0,
+    levelCanvas.width,
+    levelCanvas.height
 );
 
-let minX = levelCanvas.width;
-let minY = levelCanvas.height;
-let maxX = 0;
-let maxY = 0;
-let found = false;
+let detected = 0;
 
-for (let y = 0; y < levelCanvas.height; y++) {
-    for (let x = 0; x < levelCanvas.width; x++) {
+for (let y = 0; y < levelCanvas.height; y += 3) {
+    for (let x = 0; x < levelCanvas.width; x += 3) {
         const i = (y * levelCanvas.width + x) * 4;
 
         const r = pixels.data[i];
         const g = pixels.data[i + 1];
         const b = pixels.data[i + 2];
 
-        if (r < 35 && g < 35 && b < 35) {
-            minX = Math.min(minX, x);
-            minY = Math.min(minY, y);
-            maxX = Math.max(maxX, x);
-            maxY = Math.max(maxY, y);
-            found = true;
+        if (r < 60 && g < 60 && b < 60) {
+            ctx.fillStyle = "red";
+            ctx.fillRect(x, y, 3, 3);
+            detected++;
         }
     }
 }
 
-if (found) {
+levelTitle.textContent = detected > 0
+    ? "Dunkle Bereiche erkannt: " + detected
+    : "Keine dunklen Bereiche gefunden";
     ctx.strokeStyle = "red";
     ctx.lineWidth = 4;
     ctx.strokeRect(

@@ -99,34 +99,40 @@ levelInput.addEventListener("change", function(event) {
         levelCanvas.width = image.width;
         levelCanvas.height = image.height;
         ctx.drawImage(image, 0, 0);
-// VERBESSERTE ERKENNUNG DUNKLER BEREICHE
+// SPIELFIGUR-KANDIDATEN ERKENNEN
 const pixels = ctx.getImageData(
     0, 0,
     levelCanvas.width,
     levelCanvas.height
 );
 
-let detected = 0;
+const candidates = [];
+const step = 4;
 
-for (let y = 0; y < levelCanvas.height; y += 3) {
-    for (let x = 0; x < levelCanvas.width; x += 3) {
+for (let y = 0; y < levelCanvas.height; y += step) {
+    for (let x = 0; x < levelCanvas.width; x += step) {
         const i = (y * levelCanvas.width + x) * 4;
-
         const r = pixels.data[i];
         const g = pixels.data[i + 1];
         const b = pixels.data[i + 2];
 
-        if (r < 60 && g < 60 && b < 60) {
-            ctx.fillStyle = "red";
-            ctx.fillRect(x, y, 3, 3);
-            detected++;
+        if (r < 45 && g < 45 && b < 45) {
+            candidates.push({ x, y });
         }
     }
 }
 
-levelTitle.textContent = detected > 0
-    ? "Dunkle Bereiche erkannt: " + detected
-    : "Keine dunklen Bereiche gefunden";
+ctx.clearRect(0, 0, levelCanvas.width, levelCanvas.height);
+ctx.drawImage(image, 0, 0);
+
+ctx.fillStyle = "red";
+
+for (const p of candidates) {
+    ctx.fillRect(p.x, p.y, 4, 4);
+}
+
+levelTitle.textContent =
+    candidates.length + " dunkle Bildpunkte erkannt";
     ctx.strokeStyle = "red";
     ctx.lineWidth = 4;
     ctx.strokeRect(

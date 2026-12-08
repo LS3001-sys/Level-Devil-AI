@@ -99,7 +99,47 @@ levelInput.addEventListener("change", function(event) {
         levelCanvas.width = image.width;
         levelCanvas.height = image.height;
         ctx.drawImage(image, 0, 0);
+// Einfache Erkennung dunkler Spielfiguren
+const pixels = ctx.getImageData(
+    0, 0, levelCanvas.width, levelCanvas.height
+);
 
+let minX = levelCanvas.width;
+let minY = levelCanvas.height;
+let maxX = 0;
+let maxY = 0;
+let found = false;
+
+for (let y = 0; y < levelCanvas.height; y++) {
+    for (let x = 0; x < levelCanvas.width; x++) {
+        const i = (y * levelCanvas.width + x) * 4;
+
+        const r = pixels.data[i];
+        const g = pixels.data[i + 1];
+        const b = pixels.data[i + 2];
+
+        if (r < 35 && g < 35 && b < 35) {
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+            found = true;
+        }
+    }
+}
+
+if (found) {
+    ctx.strokeStyle = "red";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(
+        minX, minY,
+        maxX - minX,
+        maxY - minY
+    );
+    levelTitle.textContent = "Dunkle Bildbereiche erkannt!";
+} else {
+    levelTitle.textContent = "Keine Spielfigur erkannt";
+}
         console.log("Spielfeld geladen:", image.width, image.height);
     };
 

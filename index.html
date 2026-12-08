@@ -25,6 +25,14 @@ a{color:#ffabb5}.notice{border-left:3px solid var(--red);padding-left:11px}
 </head>
 <body><main>
 <header class="top"><img src="icons/icon-192.png" alt="Level Devil AI Symbol"><div><div class="tag">DEIN LERNENDER SPIELASSISTENT</div><h1>LEVEL DEVIL AI</h1><div class="muted">Version 1.0 · Lokales Lerngedächtnis</div></div></header>
+
+<section class="card">
+<h2>🖼️ Screenshot analysieren</h2>
+<p class="muted">Lade einen Screenshot deines Spielfelds hoch.</p>
+<input type="file" id="levelImageInput" accept="image/*">
+<canvas id="levelCanvas" style="max-width:100%;width:100%;"></canvas>
+<p id="detectionResult" class="muted">Noch kein Bild geladen.</p>
+</section>
 <section class="card">
 <h2>🎮 Level Devil öffnen</h2>
 <p class="muted">Öffnet das Spiel auf Poki. Diese App kann Safari auf dem iPad nicht heimlich fernsteuern oder Eingaben in einem anderen Tab ausführen.</p>
@@ -54,22 +62,10 @@ a{color:#ffabb5}.notice{border-left:3px solid var(--red);padding-left:11px}
 <footer class="muted" style="text-align:center;margin-top:20px">Level Devil AI · Deine Daten bleiben lokal</footer>
 </main>
 
-// LEVEL DEVIL KI – SPIELFELD-ERKENNUNG
-const levelInput = document.createElement("input");
-levelInput.type = "file";
-levelInput.accept = "image/*";
-levelInput.id = "levelImageInput";
 
-const levelTitle = document.createElement("h2");
-levelTitle.textContent = "KI – Spielfelderkennung";
-
-const levelCanvas = document.createElement("canvas");
-levelCanvas.id = "levelCanvas";
-levelCanvas.style.maxWidth = "100%";
-
-document.body.appendChild(levelTitle);
-document.body.appendChild(levelInput);
-document.body.appendChild(levelCanvas);
+const levelInput = document.getElementById("levelImageInput");
+const levelCanvas = document.getElementById("levelCanvas");
+const result = document.getElementById("detectionResult");
 
 levelInput.addEventListener("change", function(event) {
     const file = event.target.files[0];
@@ -79,24 +75,27 @@ levelInput.addEventListener("change", function(event) {
 
     image.onload = function() {
         const ctx = levelCanvas.getContext("2d");
+
         levelCanvas.width = image.width;
         levelCanvas.height = image.height;
+
         ctx.drawImage(image, 0, 0);
 
         const pixels = ctx.getImageData(
-            0, 0, levelCanvas.width, levelCanvas.height
+            0, 0, image.width, image.height
         );
 
         let detected = 0;
 
-        for (let y = 0; y < levelCanvas.height; y += 4) {
-            for (let x = 0; x < levelCanvas.width; x += 4) {
-                const i = (y * levelCanvas.width + x) * 4;
-                const r = pixels.data[i];
-                const g = pixels.data[i + 1];
-                const b = pixels.data[i + 2];
+        for (let y = 0; y < image.height; y += 4) {
+            for (let x = 0; x < image.width; x += 4) {
+                const i = (y * image.width + x) * 4;
 
-                if (r < 45 && g < 45 && b < 45) {
+                if (
+                    pixels.data[i] < 45 &&
+                    pixels.data[i + 1] < 45 &&
+                    pixels.data[i + 2] < 45
+                ) {
                     ctx.fillStyle = "red";
                     ctx.fillRect(x, y, 4, 4);
                     detected++;
@@ -104,10 +103,8 @@ levelInput.addEventListener("change", function(event) {
             }
         }
 
-        levelTitle.textContent =
-            detected + " dunkle Bildpunkte erkannt";
-
-        console.log("Spielfeld geladen:", image.width, image.height);
+        result.textContent =
+            detected + " dunkle Bildpunkte erkannt.";
     };
 
     image.src = URL.createObjectURL(file);

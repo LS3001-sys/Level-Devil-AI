@@ -5,7 +5,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Level Devil AI</title>
-
 <style>
 * { box-sizing: border-box; }
 
@@ -125,10 +124,6 @@ button, .btn {
     font-size: 13px;
 }
 
-.green { color: #00ff88; }
-.orange { color: #ffb347; }
-.blue { color: #63c9ff; }
-
 @media (max-width: 430px) {
     body { padding: 10px; }
     .card { padding: 14px; }
@@ -147,7 +142,7 @@ button, .btn {
 <div>
 <div class="tag">DEIN LERNENDER SPIELASSISTENT</div>
 <h1>LEVEL DEVIL AI</h1>
-<div class="muted">Version 2.2 · Erweiterte Vermutungsanalyse</div>
+<div class="muted">Version 2.3 · Fallen- und Figurvermutung</div>
 </div>
 </header>
 
@@ -181,7 +176,7 @@ Level Devil auf Poki öffnen ↗
 <section class="card">
 <h2>🖼️ Spielfeld analysieren</h2>
 <p class="muted">
-Wähle einen Screenshot aus. Die Analyse sucht nach hellen und dunklen Bereichen und erstellt daraus Vermutungen.
+Wähle einen Screenshot aus. Die KI untersucht helle und dunkle Formen und erstellt mögliche Zuordnungen.
 </p>
 
 <input type="file" id="levelImageInput" accept="image/*">
@@ -189,8 +184,9 @@ Wähle einen Screenshot aus. Die Analyse sucht nach hellen und dunklen Bereichen
 <canvas id="levelCanvas"></canvas>
 
 <div class="legend">
-<span class="green">■ Helle Bereiche</span>
-<span class="orange">■ Dunkle Bereiche</span>
+<span style="color:#00ff88">■ Helle Objekte</span>
+<span style="color:#ffb347">■ Dunkle Objekte</span>
+<span style="color:#ff5555">■ Mögliche Fallen</span>
 </div>
 
 <p id="detectionResult" class="muted">
@@ -208,7 +204,7 @@ Warte auf eine Bildanalyse.
 </p>
 
 <p class="notice muted">
-Alle Ergebnisse sind nur Vermutungen. Die Bildanalyse kann Objekte verwechseln und kennt die tatsächlichen Spielregeln nicht.
+Die Ergebnisse sind ausschließlich Vermutungen. Formen und Farben können falsch zugeordnet werden. Die KI kennt die tatsächlichen Spielregeln noch nicht.
 </p>
 </section>
 
@@ -268,7 +264,7 @@ Dies ist noch kein autonomer Spielbot. Die App kann keine Eingaben in einem ande
 
 <footer class="muted"
 style="text-align:center;margin-top:20px">
-Level Devil AI · Version 2.2
+Level Devil AI · Version 2.3
 </footer>
 
 </main>
@@ -386,7 +382,7 @@ $("backup").addEventListener("click", () => {
     URL.revokeObjectURL(url);
 });
 
-// BILDANALYSE
+// ZUSAMMENHAENGENDE BEREICHE FINDEN
 
 function findComponents(mask, cols, rows, minimum = 4) {
     const total = cols * rows;
@@ -441,14 +437,15 @@ function findComponents(mask, cols, rows, minimum = 4) {
         }
 
         if (count >= minimum) {
+            const boxWidth = maxX - minX + 1;
+            const boxHeight = maxY - minY + 1;
+
             components.push({
-                minX,
-                minY,
-                maxX,
-                maxY,
+                minX, minY, maxX, maxY,
+                boxWidth,
+                boxHeight,
                 count,
-                boxWidth: maxX - minX + 1,
-                boxHeight: maxY - minY + 1
+                fill: count / (boxWidth * boxHeight)
             });
         }
     }
@@ -456,81 +453,105 @@ function findComponents(mask, cols, rows, minimum = 4) {
     return components;
 }
 
-function classifyComponent(item, width, height, type) {
+// OBJEKTE NUR ALS MOEGLICHKEITEN EINORDNEN
+
+function classifyComponent(item, type, cols, rows) {
     const ratio = item.boxWidth / item.boxHeight;
-    const area = item.boxWidth * item.boxHeight;
-    const total = Math.ceil(width / 3) * Math.ceil(height / 3);
-    const areaRatio = area / total;
+    const areaRatio =
+        (item.boxWidth * item.boxHeight) / (cols * rows);
+
+    if (areaRatio > 0.12) return null;
 
     if (type === "dark") {
-        if (areaRatio > 0.18) {
-            return null;
-        }
-
-        if (ratio > 0.55 && ratio < 1.8) {
+        if (
+            ratio > 0.65 &&
+            ratio < 1.5 &&
+            item.boxWidth < cols * 0.13 &&
+            item.boxHeight < rows * 0.18
+        ) {
             return {
                 name: "Mögliche Spielfigur oder dunkles Objekt",
-                detail: "Kompakter dunkler Bereich. Die Spielfigur könnte hier sein.",
-                color: "#ffb347"
+                detail: "Kompakte dunkle Form. Könnte die Spielfigur sein.",
+                color: "#ffb347",
+                category: "player"
             };
         }
 
-        if (ratio > 2.2) {
+        if (ratio > 2.0) {
             return {
                 name: "Mögliches dunkles Hindernis",
-                detail: "Breiter dunkler Bereich. Könnte ein Hindernis sein.",
-                color: "#ffb347"
+                detail: "Breite dunkle Form. Könnte ein Hindernis sein.",
+                color: "#ffb347",
+                category: "obstacle"
             };
         }
 
         return {
             name: "Unbekanntes dunkles Objekt",
-            detail: "Die Form lässt keine sichere Zuordnung zu.",
-            color: "#ffb347"
+            detail: "Dunkle Form ohne eindeutige Zuordnung.",
+            color: "#ffb347",
+            category: "unknown"
         };
     }
 
-    if (areaRatio > 0.18) {
-        return null;
-    }
-
-    if (ratio > 2.5) {
+    // Helle Objekte
+    if (ratio > 2.3) {
         return {
             name: "Mögliche Plattform oder Boden",
-            detail: "Breiter, flacher heller Bereich.",
-            color: "#00ff88"
+            detail: "Breite, flache Form. Könnte eine Plattform sein.",
+            color: "#00ff88",
+            category: "platform"
         };
     }
 
-    if (ratio < 0.45) {
+    if (ratio < 0.42) {
         return {
             name: "Mögliches Tor oder senkrechtes Hindernis",
-            detail: "Schmaler, hoher heller Bereich.",
-            color: "#00ff88"
+            detail: "Schmale, hohe Form. Könnte ein Tor oder Hindernis sein.",
+            color: "#00ff88",
+            category: "gate"
         };
     }
 
-    if (item.count < 12) {
+    if (
+        item.fill > 0.25 &&
+        item.fill < 0.8 &&
+        item.boxWidth > 3 &&
+        item.boxHeight > 3
+    ) {
         return {
             name: "Mögliche Falle oder Stacheln",
-            detail: "Kleiner heller Bereich. Könnte eine Falle sein.",
-            color: "#00ff88"
+            detail: "Die Form wirkt unregelmäßig. Könnte eine Falle sein.",
+            color: "#ff5555",
+            category: "trap"
+        };
+    }
+
+    if (item.count < 25) {
+        return {
+            name: "Mögliche kleine Falle",
+            detail: "Kleiner heller Bereich. Könnte ein Spielelement sein.",
+            color: "#ff5555",
+            category: "trap"
         };
     }
 
     return {
         name: "Unbekannter heller Bereich",
-        detail: "Könnte ein Spielelement sein.",
-        color: "#00ff88"
+        detail: "Helle Form ohne eindeutige Zuordnung.",
+        color: "#00ff88",
+        category: "unknown"
     };
 }
+
+// SCREENSHOT ANALYSIEREN
 
 $("levelImageInput").addEventListener("change", event => {
     const file = event.target.files[0];
     if (!file) return;
 
     $("detectionResult").textContent =
-        "Bild wird untersucht ...";
+        "Screenshot wird untersucht ...";
 
     $("guesses").textContent = "Analyse läuft ...";
     $("pathGuess").textContent = "Wird berechnet ...";
@@ -559,10 +580,7 @@ $("levelImageInput").addEventListener("change", event => {
 
         const width = canvas.width;
         const height = canvas.height;
-
-        const pixels = ctx.getImageData(
-            0, 0, width, height
-        );
+        const pixels = ctx.getImageData(0, 0, width, height);
 
         const step = 3;
         const cols = Math.ceil(width / step);
@@ -583,16 +601,10 @@ $("levelImageInput").addEventListener("change", event => {
                 const b = pixels.data[i + 2];
 
                 const brightness = (r + g + b) / 3;
-
                 const index = y * cols + x;
 
-                if (brightness > 170) {
-                    bright[index] = 1;
-                }
-
-                if (brightness < 65) {
-                    dark[index] = 1;
-                }
+                if (brightness > 170) bright[index] = 1;
+                if (brightness < 65) dark[index] = 1;
             }
         }
 
@@ -607,21 +619,17 @@ $("levelImageInput").addEventListener("change", event => {
         function addGuesses(components, type) {
             components.forEach(item => {
                 const guess = classifyComponent(
-                    item, width, height, type
+                    item, type, cols, rows
                 );
 
                 if (!guess) return;
 
-                const box = {
+                guesses.push({
+                    ...guess,
                     x: item.minX * step,
                     y: item.minY * step,
                     w: item.boxWidth * step,
-                    h: item.boxHeight * step
-                };
-
-                guesses.push({
-                    ...guess,
-                    ...box,
+                    h: item.boxHeight * step,
                     count: item.count
                 });
             });
@@ -630,20 +638,18 @@ $("levelImageInput").addEventListener("change", event => {
         addGuesses(brightComponents, "bright");
         addGuesses(darkComponents, "dark");
 
-        // Markierungen zeichnen
+        // GRUENE, ORANGE UND ROTE MARKIERUNGEN
+
         ctx.lineWidth = Math.max(2, width / 400);
+        ctx.font = "12px Arial";
 
         guesses.forEach(item => {
             ctx.strokeStyle = item.color;
-            ctx.strokeRect(
-                item.x,
-                item.y,
-                item.w,
-                item.h
-            );
+            ctx.strokeRect(item.x, item.y, item.w, item.h);
         });
 
-        // Ergebnisse anzeigen
+        // VERMUTUNGEN ANZEIGEN
+
         $("guesses").innerHTML = "";
 
         if (guesses.length === 0) {
@@ -653,6 +659,7 @@ $("levelImageInput").addEventListener("change", event => {
             guesses.forEach((item, index) => {
                 const div = document.createElement("div");
                 div.className = "result-item";
+                div.style.borderLeftColor = item.color;
 
                 const title = document.createElement("strong");
                 title.textContent =
@@ -667,35 +674,44 @@ $("levelImageInput").addEventListener("change", event => {
             });
         }
 
-        const darkCount = guesses.filter(
-            item => item.color === "#ffb347"
-        ).length;
+        const playerGuesses = guesses.filter(
+            item => item.category === "player"
+        );
 
-        const brightCount = guesses.filter(
-            item => item.color === "#00ff88"
-        ).length;
+        const trapGuesses = guesses.filter(
+            item => item.category === "trap"
+        );
+
+        const platformGuesses = guesses.filter(
+            item => item.category === "platform"
+        );
+
+        const obstacleGuesses = guesses.filter(
+            item => item.category === "obstacle"
+        );
 
         $("detectionResult").textContent =
             guesses.length + " mögliche Objekte gefunden: " +
-            brightCount + " helle und " +
-            darkCount + " dunkle Bereiche.";
+            playerGuesses.length + " mögliche Spielfiguren, " +
+            trapGuesses.length + " mögliche Fallen, " +
+            platformGuesses.length + " mögliche Plattformen und " +
+            obstacleGuesses.length + " mögliche Hindernisse.";
 
-        // Grobe Weg-Vermutung
-        const platformGuesses = guesses.filter(
-            item =>
-                item.name.includes("Plattform") ||
-                item.name.includes("Boden")
-        );
+        // SPIELWEG NUR GROEB SCHÄTZEN
 
-        if (platformGuesses.length > 0) {
+        if (platformGuesses.length >= 2) {
             $("pathGuess").textContent =
-                "Es wurden mögliche Plattformen gefunden. " +
-                "Ein möglicher Weg könnte über diese Bereiche führen. " +
-                "Ob er sicher ist, kann die KI noch nicht beurteilen.";
+                "Mehrere mögliche Plattformen wurden gefunden. " +
+                "Ein Weg zwischen diesen Bereichen könnte existieren. " +
+                "Ob er begehbar oder sicher ist, ist unbekannt.";
+        } else if (platformGuesses.length === 1) {
+            $("pathGuess").textContent =
+                "Eine mögliche Plattform wurde gefunden. " +
+                "Für eine Wegvermutung fehlen weitere erkannte Bereiche.";
         } else {
             $("pathGuess").textContent =
-                "Noch keine eindeutigen Plattform-Vermutungen. " +
-                "Ein möglicher Spielweg kann nicht zuverlässig geschätzt werden.";
+                "Noch keine passenden Plattformen erkannt. " +
+                "Ein möglicher Weg kann nicht geschätzt werden.";
         }
 
         URL.revokeObjectURL(url);
@@ -713,7 +729,5 @@ $("levelImageInput").addEventListener("change", event => {
 
 render();
 </script>
-
 </body>
 </html>
-

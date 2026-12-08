@@ -1,113 +1,356 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#a40012">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Level Devil AI">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Level Devil AI</title>
 <style>
-:root{color-scheme:dark;--bg:#101014;--panel:#1b1b22;--line:#393943;--red:#e11d35;--muted:#b7b7c2}
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#29050a,#101014 45%);color:#fff;font:16px system-ui,-apple-system,sans-serif}
-main{max-width:760px;margin:auto;padding:20px 16px 48px}.top{display:flex;align-items:center;gap:14px}.top img{width:76px;height:76px;border-radius:18px}.tag{font-size:12px;color:#ffb5bd;letter-spacing:.13em}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:15px}
-h1{font-size:25px;margin:2px 0}h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted);font-size:14px;line-height:1.45}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}.stat{background:#292932;padding:12px;border-radius:12px}.stat b{display:block;font-size:24px}
-label{display:block;font-size:14px;margin:11px 0 5px}input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#111116;color:white;font:inherit}
-button,.btn{display:inline-flex;justify-content:center;align-items:center;text-align:center;padding:12px 14px;border:0;border-radius:11px;background:var(--red);color:white;font-weight:700;text-decoration:none;cursor:pointer}
-.secondary{background:#33333d}.full{width:100%;margin-top:12px}.row{display:flex;gap:9px}.row>*{flex:1}
-.item{background:#292932;padding:11px;border-radius:10px;margin-top:8px}.item small{display:block;color:var(--muted);margin-top:5px}
-a{color:#ffabb5}.notice{border-left:3px solid var(--red);padding-left:11px}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    padding: 18px;
+    background: #10131c;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+main { max-width: 700px; margin: auto; }
+.card {
+    background: #1d2433;
+    border: 1px solid #343e52;
+    border-radius: 15px;
+    padding: 18px;
+    margin: 15px 0;
+}
+.top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+.top img { width: 65px; height: 65px; }
+h1 { margin: 5px 0; font-size: 25px; }
+h2 { margin-top: 0; }
+.tag { color: #63c9ff; font-size: 11px; }
+.muted { color: #aab4c7; }
+input, select, textarea {
+    width: 100%;
+    padding: 12px;
+    margin: 7px 0 14px;
+    border-radius: 8px;
+    border: 1px solid #46536b;
+    background: #111827;
+    color: white;
+}
+button, .btn {
+    display: inline-block;
+    padding: 12px;
+    background: #1677db;
+    color: white;
+    border: 0;
+    border-radius: 8px;
+    text-decoration: none;
+    cursor: pointer;
+}
+.full { width: 100%; text-align: center; }
+.secondary { background: #46536b; }
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+.stat {
+    background: #1d2433;
+    border-radius: 10px;
+    padding: 14px;
+}
+.stat b { display: block; font-size: 24px; }
+#levelCanvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: 12px;
+    border-radius: 8px;
+    background: #111827;
+}
+.entry {
+    padding: 12px;
+    border-bottom: 1px solid #46536b;
+}
+.notice {
+    border-left: 3px solid #e6a23c;
+    padding-left: 10px;
+}
 </style>
 </head>
-<body><main>
-<header class="top"><img src="icons/icon-192.png" alt="Level Devil AI Symbol"><div><div class="tag">DEIN LERNENDER SPIELASSISTENT</div><h1>LEVEL DEVIL AI</h1><div class="muted">Version 1.0 · Lokales Lerngedächtnis</div></div></header>
+<body>
+<main>
+
+<header class="top">
+<img src="icons/icon-192.png" alt="Level Devil AI Symbol">
+<div>
+<div class="tag">DEIN LERNENDER SPIELASSISTENT</div>
+<h1>LEVEL DEVIL AI</h1>
+<div class="muted">Version 2.0 · Lokales Lerngedächtnis</div>
+</div>
+</header>
 
 <section class="card">
-<h2>🖼️ Screenshot analysieren</h2>
-<p class="muted">Lade einen Screenshot deines Spielfelds hoch.</p>
-<input type="file" id="levelImageInput" accept="image/*">
-<canvas id="levelCanvas" style="max-width:100%;width:100%;"></canvas>
-<p id="detectionResult" class="muted">Noch kein Bild geladen.</p>
-</section>
-<section class="card">
 <h2>🎮 Level Devil öffnen</h2>
-<p class="muted">Öffnet das Spiel auf Poki. Diese App kann Safari auf dem iPad nicht heimlich fernsteuern oder Eingaben in einem anderen Tab ausführen.</p>
-<a class="btn full" href="https://poki.com/en/g/level-devil" target="_blank" rel="noopener noreferrer">Level Devil auf Poki öffnen ↗</a>
+<p class="muted">
+Öffnet das Spiel auf Poki. Die App kann Safari nicht heimlich fernsteuern.
+</p>
+<a class="btn full" href="https://poki.com/en/g/level-devil"
+target="_blank" rel="noopener noreferrer">
+Level Devil auf Poki öffnen ↗
+</a>
 </section>
+
 <section class="grid">
 <div class="stat"><span class="muted">Versuche</span><b id="tries">0</b></div>
 <div class="stat"><span class="muted">Erfolge</span><b id="wins">0</b></div>
 <div class="stat"><span class="muted">Fehler</span><b id="fails">0</b></div>
 </section>
+
+<section class="card">
+<h2>🖼️ Screenshot analysieren</h2>
+<p class="muted">Lade einen Screenshot des Spielfelds hoch.</p>
+<input type="file" id="levelImageInput" accept="image/*">
+<canvas id="levelCanvas"></canvas>
+<p id="detectionResult" class="muted">Noch kein Bild geladen.</p>
+</section>
+
 <section class="card">
 <h2>🧠 Erfahrung hinzufügen</h2>
-<label for="level">Level / Abschnitt</label><input id="level" placeholder="z. B. Level 1">
-<label for="kind">Ereignis</label><select id="kind"><option>Falle entdeckt</option><option>Sprung geschafft</option><option>Fehler gemacht</option><option>Ausgang erreicht</option><option>Level abgeschlossen</option><option>Beobachtung</option></select>
-<label for="note">Was hast du gelernt?</label><textarea id="note" rows="3" placeholder="Beschreibe, was passiert ist ..."></textarea>
+
+<label for="level">Level / Abschnitt</label>
+<input id="level" placeholder="z. B. Level 1">
+
+<label for="kind">Ereignis</label>
+<select id="kind">
+<option>Falle entdeckt</option>
+<option>Sprung geschafft</option>
+<option>Fehler gemacht</option>
+<option>Ausgang erreicht</option>
+<option>Level abgeschlossen</option>
+<option>Beobachtung</option>
+</select>
+
+<label for="note">Was hast du gelernt?</label>
+<textarea id="note" rows="3"
+placeholder="Beschreibe, was passiert ist ..."></textarea>
+
 <button class="full" id="save">Erfahrung speichern</button>
 </section>
+
 <section class="card">
-<h2>📚 Mein Lerngedächtnis</h2><p class="muted" id="storage">Wird auf diesem Gerät im Browser gespeichert.</p><div id="entries"></div>
-<div class="row"><button class="secondary" id="backup">Backup exportieren</button><button class="secondary" id="clear">Daten löschen</button></div>
+<h2>📚 Mein Lerngedächtnis</h2>
+<p class="muted" id="storage">Gespeichert auf diesem Gerät.</p>
+<div id="entries"></div>
+<div class="grid">
+<button class="secondary" id="backup">Backup exportieren</button>
+<button class="secondary" id="clear">Daten löschen</button>
+</div>
 </section>
+
 <section class="card">
 <h2>🛡️ Datenschutz & Grenzen</h2>
-<p class="muted">Diese App sendet deine Notizen nicht an einen KI-Dienst. Lerndaten bleiben im lokalen Browser-Speicher, solange die Browserdaten nicht gelöscht werden. Es werden keine Passwörter abgefragt und keine Programme heruntergeladen.</p>
-<p class="muted notice">Dies ist eine Lern- und Notiz-App, noch kein autonomer Spielbot. Sie erkennt das Spiel nicht automatisch und steuert den Charakter nicht. Dafür wäre eine unterstützte Schnittstelle zur Spielsteuerung nötig, die Poki/Safari nicht allgemein bereitstellt.</p>
+<p class="muted">
+Deine Notizen werden lokal im Browser gespeichert.
+Die Bildanalyse findet ebenfalls direkt auf deinem Gerät statt.
+</p>
+<p class="muted notice">
+Dies ist noch kein autonomer Spielbot. Die App kann keine
+Eingaben in einem anderen Safari-Tab ausführen.
+</p>
 </section>
-<footer class="muted" style="text-align:center;margin-top:20px">Level Devil AI · Deine Daten bleiben lokal</footer>
+
+<footer class="muted" style="text-align:center;margin-top:20px">
+Level Devil AI · Deine Daten bleiben lokal
+</footer>
+
 </main>
 
+<script>
+const $ = id => document.getElementById(id);
 
-const levelInput = document.getElementById("levelImageInput");
-const levelCanvas = document.getElementById("levelCanvas");
-const result = document.getElementById("detectionResult");
+let experiences = JSON.parse(
+    localStorage.getItem("levelDevilExperiences") || "[]"
+);
 
-levelInput.addEventListener("change", function(event) {
+let stats = JSON.parse(
+    localStorage.getItem("levelDevilStats") ||
+    '{"tries":0,"wins":0,"fails":0}'
+);
+
+function saveData() {
+    localStorage.setItem(
+        "levelDevilExperiences",
+        JSON.stringify(experiences)
+    );
+    localStorage.setItem(
+        "levelDevilStats",
+        JSON.stringify(stats)
+    );
+}
+
+function render() {
+    $("tries").textContent = stats.tries;
+    $("wins").textContent = stats.wins;
+    $("fails").textContent = stats.fails;
+
+    $("entries").innerHTML = "";
+
+    experiences.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "entry";
+
+        const title = document.createElement("strong");
+        title.textContent = item.level + " – " + item.kind;
+
+        const description = document.createElement("p");
+        description.textContent = item.note;
+
+        div.append(title, description);
+        $("entries").appendChild(div);
+    });
+}
+
+$("save").addEventListener("click", () => {
+    const level = $("level").value.trim();
+    const kind = $("kind").value;
+    const note = $("note").value.trim();
+
+    if (!level || !note) {
+        alert("Bitte Level und Erfahrung eintragen.");
+        return;
+    }
+
+    experiences.push({
+        level,
+        kind,
+        note,
+        date: new Date().toLocaleDateString("de-DE")
+    });
+
+    stats.tries++;
+
+    if (kind === "Level abgeschlossen" ||
+        kind === "Ausgang erreicht") {
+        stats.wins++;
+    }
+
+    if (kind === "Fehler gemacht") {
+        stats.fails++;
+    }
+
+    saveData();
+    render();
+
+    $("level").value = "";
+    $("note").value = "";
+});
+
+$("clear").addEventListener("click", () => {
+    if (!confirm("Alle Lerndaten wirklich löschen?")) return;
+
+    experiences = [];
+    stats = { tries: 0, wins: 0, fails: 0 };
+
+    saveData();
+    render();
+});
+
+$("backup").addEventListener("click", () => {
+    const data = JSON.stringify({
+        experiences,
+        stats
+    }, null, 2);
+
+    const blob = new Blob([data], {
+        type: "application/json"
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "level-devil-backup.json";
+    link.click();
+
+    URL.revokeObjectURL(url);
+});
+
+$("levelImageInput").addEventListener("change", event => {
     const file = event.target.files[0];
     if (!file) return;
 
     const image = new Image();
+    const url = URL.createObjectURL(file);
 
-    image.onload = function() {
-        const ctx = levelCanvas.getContext("2d");
+    image.onload = () => {
+        const canvas = $("levelCanvas");
+        const ctx = canvas.getContext("2d");
 
-        levelCanvas.width = image.width;
-        levelCanvas.height = image.height;
+        canvas.width = image.width;
+        canvas.height = image.height;
 
         ctx.drawImage(image, 0, 0);
 
         const pixels = ctx.getImageData(
-            0, 0, image.width, image.height
+            0, 0, canvas.width, canvas.height
         );
 
-        let detected = 0;
+        let count = 0;
+        let minX = canvas.width;
+        let minY = canvas.height;
+        let maxX = -1;
+        let maxY = -1;
 
-        for (let y = 0; y < image.height; y += 4) {
-            for (let x = 0; x < image.width; x += 4) {
-                const i = (y * image.width + x) * 4;
+        for (let y = 0; y < canvas.height; y += 3) {
+            for (let x = 0; x < canvas.width; x += 3) {
+                const i = (y * canvas.width + x) * 4;
 
-                if (
-                    pixels.data[i] < 45 &&
-                    pixels.data[i + 1] < 45 &&
-                    pixels.data[i + 2] < 45
-                ) {
-                    ctx.fillStyle = "red";
-                    ctx.fillRect(x, y, 4, 4);
-                    detected++;
+                const r = pixels.data[i];
+                const g = pixels.data[i + 1];
+                const b = pixels.data[i + 2];
+
+                if (r < 45 && g < 45 && b < 45) {
+                    count++;
+                    minX = Math.min(minX, x);
+                    minY = Math.min(minY, y);
+                    maxX = Math.max(maxX, x);
+                    maxY = Math.max(maxY, y);
                 }
             }
         }
 
-        result.textContent =
-            detected + " dunkle Bildpunkte erkannt.";
+        if (count > 0) {
+            ctx.strokeStyle = "red";
+            ctx.lineWidth = Math.max(2, image.width / 300);
+            ctx.strokeRect(
+                minX, minY,
+                maxX - minX,
+                maxY - minY
+            );
+        }
+
+        $("detectionResult").textContent =
+            count + " dunkle Bildpunkte erkannt.";
+
+        URL.revokeObjectURL(url);
     };
 
-    image.src = URL.createObjectURL(file);
+    image.onerror = () => {
+        $("detectionResult").textContent =
+            "Bild konnte nicht geladen werden.";
+        URL.revokeObjectURL(url);
+    };
+
+    image.src = url;
 });
 
-</script></body></html>
+render();
+</script>
+</body>
+</html>
